@@ -1,0 +1,48 @@
+name: ios-dylib
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-ios-dylib:
+    runs-on: macos-14
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Toolchain info
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          cmake --version
+          ninja --version
+
+      - name: Build iOS dylib (release)
+        run: |
+          chmod +x build.sh
+          ./build.sh --platform ios --target dylib --build release
+
+      - name: Collect artifacts
+        run: |
+          set -e
+          ls -la builds/ios/dylib/release/arm64
+          mkdir -p dist
+          cp builds/ios/dylib/release/arm64/libMobileDumper-7.dylib dist/
+          if [ -d builds/ios/dylib/release/arm64/libMobileDumper-7.dylib.dSYM ]; then
+            cp -R builds/ios/dylib/release/arm64/libMobileDumper-7.dylib.dSYM dist/
+          fi
+          cd dist && zip -r ../MobileDumper-7-ios-dylib.zip . && cd ..
+          ls -la MobileDumper-7-ios-dylib.zip
+
+      - name: Upload iOS dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: MobileDumper-7-ios-dylib
+          path: MobileDumper-7-ios-dylib.zip
+          if-no-files-found: error
+          retention-days: 14
